@@ -13,6 +13,7 @@ jobs:
       - name: build
         run: |
           export PATH=$THEOS/bin:$PATH
+          sed -i "s/^- (void)forwardingTargetForSelector/- (id)forwardingTargetForSelector/" Tweak.x
           make clean > build.log 2>&1 || true
           make >> build.log 2>&1 || true
           tail -80 build.log
