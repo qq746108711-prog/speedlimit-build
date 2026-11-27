@@ -1,0 +1,12 @@
+name: b
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  b:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash build_ci.sh
