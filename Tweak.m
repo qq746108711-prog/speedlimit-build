@@ -1,5 +1,5 @@
 //
-//  Tweak.x —— 秒送骑士助手（单文件合并版，供 speedlimit-build CI 编译）
+//  Tweak.m —— 秒送骑士助手（单文件合并版 · 免 substrate）
 //
 
 #import <Foundation/Foundation.h>
@@ -21,25 +21,8 @@
 #import <unistd.h>
 #import <string.h>
 
+// ==================== JDGHook (runtime) ====================
 
-// ==================== JDGHook.h ====================
-
-//
-//  JDGHook.h
-//  Hook 兼容层
-//
-//  越狱：用 Cydia Substrate 的 MSHookMessageEx（与样本一致）
-//  未越狱自签：定义 JDG_NO_SUBSTRATE，改用 objc runtime 的
-//              method_setImplementation，产出物不再依赖 libsubstrate.dylib
-//
-//  两种模式的调用写法完全一致：
-//      IMP orig = NULL;
-//      MSHookMessageEx(cls, sel, (IMP)myHook, &orig);
-//
-
-
-
-#ifdef JDG_NO_SUBSTRATE
 
 static inline void JDGHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
     if (result) *result = NULL;
@@ -57,11 +40,6 @@ static inline void JDGHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
 
 #define MSHookMessageEx(cls, sel, imp, out) JDGHookMessageEx((cls), (sel), (imp), (out))
 
-#else
-
-
-
-
 
 
 // ==================== JDGCommon.h ====================
@@ -75,7 +53,6 @@ static inline void JDGHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
 
 
 
-#define JDG_LOG(fmt, ...) [[JDGLog shared] write:[NSString stringWithFormat:fmt, ##__VA_ARGS__]]
 
 static inline double JDG_deg2rad(double d) { return d * M_PI / 180.0; }
 
@@ -106,7 +83,6 @@ static inline CLLocationDistance JDG_Distance(CLLocationCoordinate2D a, CLLocati
 + (BOOL)swizzle:(NSString *)className selector:(NSString *)selName replacement:(IMP)replacement original:(IMP *)out;
 + (NSArray<NSString *> *)classesMatching:(NSArray<NSString *> *)candidates;
 @end
-
 
 
 // ==================== JDGConfig.h ====================
@@ -1160,7 +1136,6 @@ typedef struct {
     IMP orig;
 } JDGHookSlot;
 
-#define JDG_MAX_SLOTS 512
 static JDGHookSlot gSlots[JDG_MAX_SLOTS];
 static int gSlotCount = 0;
 static NSMutableArray<NSDictionary *> *gDiscovered;
