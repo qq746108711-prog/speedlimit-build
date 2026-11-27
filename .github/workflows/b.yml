@@ -22,11 +22,11 @@ jobs:
         run: |
           mkdir -p dist
           SRC=$(find .theos -name '*.dylib' | head -n 1)
-          if [ -n "$SRC" ]; then python3 patchdep.py $SRC dist/speedlimit.dylib @loader_path/libsubstrate.dylib; fi
+          cp "$SRC" dist/speedlimit.dylib
+          ls -l dist
           git config user.name bot
           git config user.email bot@example.com
-          git add -f build.log || true
-          git add -f dist/speedlimit.dylib 2>/dev/null || true
+          git add -f dist/speedlimit.dylib
           git commit -m out || true
           git pull --rebase origin main || true
           git push origin HEAD:main || true
