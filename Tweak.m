@@ -1,6 +1,4 @@
-//
-//  Tweak.m —— 秒送骑士助手（单文件合并版 · 免 substrate）
-//
+//  JDMS single-file build
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
@@ -21,7 +19,7 @@
 #import <unistd.h>
 #import <string.h>
 
-// ==================== JDGHook (runtime) ====================
+// ===== JDGHook (runtime) =====
 
 
 static inline void JDGHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
@@ -42,8 +40,7 @@ static inline void JDGHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
 
 
 
-// ==================== JDGCommon.h ====================
-
+// ===== JDGCommon.h =====
 //
 //  JDGCommon.h
 //  京东秒送骑士 · 抢单助手（同构复刻版）
@@ -86,8 +83,7 @@ static inline CLLocationDistance JDG_Distance(CLLocationCoordinate2D a, CLLocati
 @end
 
 
-// ==================== JDGConfig.h ====================
-
+// ===== JDGConfig.h =====
 //
 //  JDGConfig.h
 //  配置中心：字段与「南天门」样本一一对应（kFilter* / kConfig*）
@@ -153,8 +149,7 @@ static inline CLLocationDistance JDG_Distance(CLLocationCoordinate2D a, CLLocati
 + (NSString *)joinHashList:(NSArray<NSString *> *)list;
 @end
 
-// ==================== JDGFilter.h ====================
-
+// ===== JDGFilter.h =====
 //
 //  JDGFilter.h
 //  订单归一化 + 20 条过滤规则（顺序与样本 §5.2 完全一致）
@@ -196,8 +191,7 @@ static inline CLLocationDistance JDG_Distance(CLLocationCoordinate2D a, CLLocati
 + (JDGFilterResult *)evaluate:(JDGOrder *)order config:(JDGConfig *)cfg;
 @end
 
-// ==================== JDGGrabber.h ====================
-
+// ===== JDGGrabber.h =====
 //
 //  JDGGrabber.h
 //  订单监听 → 过滤 → 抢单 的核心调度
@@ -221,8 +215,7 @@ static inline CLLocationDistance JDG_Distance(CLLocationCoordinate2D a, CLLocati
 - (void)resetCycle;
 @end
 
-// ==================== JDGPlatform.h ====================
-
+// ===== JDGPlatform.h =====
 //
 //  JDGPlatform.h
 //  目标 App 适配层：类名探测、原生抢单调用、请求模板克隆
@@ -254,8 +247,7 @@ typedef NS_ENUM(NSInteger, JDGAppFamily) {
 - (void)setWorkStatusOnline:(BOOL)online context:(id)context;
 @end
 
-// ==================== JDGAutoHook.h ====================
-
+// ===== JDGAutoHook.h =====
 //
 //  JDGAutoHook.h
 //  运行时自适应挂载：不依赖硬编码类名，按「选择器特征」扫描全 App 并挂 hook
@@ -279,8 +271,7 @@ typedef NS_ENUM(NSInteger, JDGAppFamily) {
 
 @end
 
-// ==================== JDGLocation.h ====================
-
+// ===== JDGLocation.h =====
 //
 //  JDGLocation.h
 //  假定位 + 圈地：hook CLLocation / CLLocationManager，支持一键还原真实位置
@@ -312,8 +303,7 @@ CLLocationCoordinate2D JDG_hook_coordinate(id self, SEL _cmd);
 void JDG_hook_setLogicalLatitude(id self, SEL _cmd, double v);
 void JDG_hook_setLogicalLongitude(id self, SEL _cmd, double v);
 
-// ==================== JDGSecurity.h ====================
-
+// ===== JDGSecurity.h =====
 //
 //  JDGSecurity.h
 //  自身防护：注入库扫描 / 反调试 / 越狱痕迹 / 事件上报
@@ -333,8 +323,7 @@ void JDG_hook_setLogicalLongitude(id self, SEL _cmd, double v);
 + (void)neutralizeAppGuards;
 @end
 
-// ==================== JDGLicense.h ====================
-
+// ===== JDGLicense.h =====
 //
 //  JDGLicense.h
 //  授权：卡密 + 设备指纹 + 骑手绑定 + HMAC 动态密钥 + Keychain
@@ -364,8 +353,7 @@ typedef void (^JDGLicenseCompletion)(BOOL ok, NSString *message, NSString *expir
 - (void)bindRiderIfNeeded:(NSString *)riderId name:(NSString *)name;
 @end
 
-// ==================== JDGSound.h ====================
-
+// ===== JDGSound.h =====
 //
 //  JDGSound.h
 //  接单提示音（内嵌 MP3 播放；无音频文件时降级为系统提示音）
@@ -379,8 +367,7 @@ typedef void (^JDGLicenseCompletion)(BOOL ok, NSString *message, NSString *expir
 - (void)playTick;      // 刷新提示（可选）
 @end
 
-// ==================== JDGUI.h ====================
-
+// ===== JDGUI.h =====
 //
 //  JDGUI.h
 //  悬浮球 + 主面板 + 地图选点 / 圈地
@@ -406,8 +393,7 @@ typedef void (^JDGLicenseCompletion)(BOOL ok, NSString *message, NSString *expir
 @property (nonatomic, assign) NSInteger circleType;   // 0=取货 1=收货
 @end
 
-// ==================== JDGCommon.m ====================
-
+// ===== JDGCommon.m =====
 //
 //  JDGCommon.m
 //
@@ -483,8 +469,7 @@ typedef void (^JDGLicenseCompletion)(BOOL ok, NSString *message, NSString *expir
 
 @end
 
-// ==================== JDGConfig.m ====================
-
+// ===== JDGConfig.m =====
 //
 //  JDGConfig.m
 //
@@ -673,8 +658,7 @@ static NSString *const kJDGCacheFile = @"dd_sevier_chach.dat";   // 与样本一
 
 @end
 
-// ==================== JDGFilter.m ====================
-
+// ===== JDGFilter.m =====
 //
 //  JDGFilter.m
 //
@@ -875,8 +859,7 @@ static BOOL JDGInAnyCircle(CLLocationCoordinate2D coord, NSArray<JDGCircle *> *c
 
 @end
 
-// ==================== JDGPlatform.m ====================
-
+// ===== JDGPlatform.m =====
 //
 //  JDGPlatform.m
 //
@@ -1122,8 +1105,7 @@ static NSArray<NSString *> *JDGGrabSelectors(void) {
 
 @end
 
-// ==================== JDGAutoHook.m ====================
-
+// ===== JDGAutoHook.m =====
 //
 //  JDGAutoHook.m
 //
@@ -1381,8 +1363,7 @@ static BOOL JDGIsLocationSetterSel(SEL sel) {
 
 @end
 
-// ==================== JDGGrabber.m ====================
-
+// ===== JDGGrabber.m =====
 //
 //  JDGGrabber.m
 //
@@ -1509,8 +1490,7 @@ static BOOL JDGIsLocationSetterSel(SEL sel) {
 
 @end
 
-// ==================== JDGLocation.m ====================
-
+// ===== JDGLocation.m =====
 //
 //  JDGLocation.m
 //
@@ -1602,8 +1582,7 @@ void JDG_hook_setLogicalLongitude(id self, SEL _cmd, double v) {
     if (orig_setLogicalLongitude) orig_setLogicalLongitude(self, _cmd, v);
 }
 
-// ==================== JDGSecurity.m ====================
-
+// ===== JDGSecurity.m =====
 //
 //  JDGSecurity.m
 //
@@ -1725,8 +1704,7 @@ static NSArray<NSString *> *JDGSuspiciousKeywords(void) {
 
 @end
 
-// ==================== JDGLicense.m ====================
-
+// ===== JDGLicense.m =====
 //
 //  JDGLicense.m
 //
@@ -1921,8 +1899,7 @@ static NSString *const kAccRider   = @"riderId";
 
 @end
 
-// ==================== JDGSound.m ====================
-
+// ===== JDGSound.m =====
 //
 //  JDGSound.m
 //
@@ -1951,7 +1928,7 @@ static NSString *const kAccRider   = @"riderId";
     NSString *path = [[NSBundle mainBundle] pathForResource:@"grab" ofType:@"mp3"];
     if (!path) path = @"/Library/Application Support/JDMS/grab.mp3";
     if (!path || ![[NSFileManager defaultManager] fileExistsAtPath:path]) {
-        NSString *dir = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject];
+        NSString *dir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
         path = [dir stringByAppendingPathComponent:@"grab.mp3"];
     }
     if (path && [[NSFileManager defaultManager] fileExistsAtPath:path]) {
@@ -1979,8 +1956,7 @@ static NSString *const kAccRider   = @"riderId";
 
 @end
 
-// ==================== JDGUI.m ====================
-
+// ===== JDGUI.m =====
 //
 //  JDGUI.m
 //
@@ -2086,6 +2062,10 @@ static UILabel  *gBadge = nil;
         gBall.layer.borderColor = (on ? [UIColor systemGreenColor] : [UIColor systemGrayColor]).CGColor;
         [gBall setTitle:on ? @"抢" : @"停" forState:UIControlStateNormal];
     });
+}
+
+- (void)refreshBadgeIfNeeded {
+    [self refreshBadge];
 }
 
 - (void)showFloatWindow {
@@ -2566,14 +2546,9 @@ static UILabel  *gBadge = nil;
 
 @end
 
-@implementation JDGUI (Badge)
-- (void)refreshBadgeIfNeeded {
-    [self refreshBadge];
-}
-@end
 
-// ==================== Tweak.m ====================
 
+// ===== Tweak.m =====
 //
 //  Tweak.m
 //  入口与全部 Hook（纯 Objective-C + MSHookMessageEx，与样本同构）
