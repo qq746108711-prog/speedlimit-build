@@ -21,15 +21,18 @@ jobs:
         run: |
           export THEOS=$HOME/theos
           export PATH=$THEOS/bin:$PATH
-          make clean || true
-          make
+          make clean > build.log 2>&1 || true
+          make >> build.log 2>&1 || true
+          tail -80 build.log
       - name: out
+        if: always()
         run: |
-          SRC=$(find .theos -name '*.dylib' | head -n 1)
           mkdir -p dist
-          python3 patchdep.py $SRC dist/speedlimit.dylib @loader_path/libsubstrate.dylib
+          SRC=$(find .theos -name '*.dylib' | head -n 1)
+          if [ -n "$SRC" ]; then python3 patchdep.py $SRC dist/speedlimit.dylib @loader_path/libsubstrate.dylib; fi
           git config user.name bot
           git config user.email bot@example.com
-          git add -f dist/speedlimit.dylib
+          git add -f build.log || true
+          git add -f dist/speedlimit.dylib 2>/dev/null || true
           git commit -m out || true
           git push || true
