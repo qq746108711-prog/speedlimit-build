@@ -53,6 +53,7 @@ static inline void JDGHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
 
 
 
+#define JDG_LOG(fmt, ...) [[JDGLog shared] write:[NSString stringWithFormat:fmt, ##__VA_ARGS__]]
 
 static inline double JDG_deg2rad(double d) { return d * M_PI / 180.0; }
 
@@ -1136,6 +1137,7 @@ typedef struct {
     IMP orig;
 } JDGHookSlot;
 
+#define JDG_MAX_SLOTS 512
 static JDGHookSlot gSlots[JDG_MAX_SLOTS];
 static int gSlotCount = 0;
 static NSMutableArray<NSDictionary *> *gDiscovered;
