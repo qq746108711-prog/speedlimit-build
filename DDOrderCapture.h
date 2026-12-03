@@ -8,6 +8,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)install;
 - (void)setOnNewOrder:(void (^)(NSDictionary *order))handler;
 - (NSArray<NSDictionary *> *)pendingOrders;
+- (NSInteger)hookedClassCount;
+- (NSInteger)seenOrderCount;
+- (NSString *)diagnostics;
 - (void)removePending:(NSString *)oid;
 @end
 

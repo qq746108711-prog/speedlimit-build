@@ -53,13 +53,39 @@
 }
 
 - (void)install {
-    for (NSString *name in @[@"DriverOrderComingReq", @"DriverNewOrderComingReq",
-                             @"DriverOrderDetail", @"DriverGrabOrderReq",
-                             @"TaxiDriverOrderComingReq"]) {
+    // 1) 精确类名
+    NSArray *exact = @[@"DriverOrderComingReq", @"DriverNewOrderComingReq",
+                       @"DriverOrderDetail", @"DriverGrabOrderReq",
+                       @"TaxiDriverOrderComingReq"];
+    for (NSString *name in exact) {
         [self hookOrderModelClass:name];
     }
+    // 2) 兜底：凡是名字里带 OrderComing / OrderDetail / GrabOrder 的类都挂上
+    for (NSString *key in @[@"OrderComing", @"OrderDetail", @"GrabOrder"]) {
+        for (Class c in [DDRuntime dd_classesNamed:key]) {
+            if (![_hookedClasses containsObject:NSStringFromClass(c)]) {
+                [self hookClassInstance:c];
+            }
+        }
+    }
     [self enumerateNetworkBridge];
-    [DDConfig log:@"order capture installed"];
+    [DDConfig log:@"order capture installed: hooked=%ld seen=%ld", (long)self.hookedClassCount, (long)self.seenOrderCount];
+}
+
+- (NSInteger)hookedClassCount { return (NSInteger)_hookedClasses.count; }
+- (NSInteger)seenOrderCount    { return (NSInteger)_seenOids.count; }
+
+- (NSString *)diagnostics {
+    NSMutableArray *lines = [NSMutableArray array];
+    [lines addObject:[NSString stringWithFormat:@"已挂钩类: %ld", (long)self.hookedClassCount]];
+    [lines addObject:[NSString stringWithFormat:@"已见订单: %ld", (long)self.seenOrderCount]];
+    [lines addObject:[NSString stringWithFormat:@"HMRequest: %@", [DDRuntime dd_class:@"HMRequest"] ? @"存在" : @"未找到"]];
+    for (NSString *n in @[@"DriverOrderComingReq", @"DriverNewOrderComingReq",
+                          @"DriverOrderDetail", @"DriverGrabOrderReq",
+                          @"TaxiDriverOrderComingReq"]) {
+        [lines addObject:[NSString stringWithFormat:@"%@: %@", n, [DDRuntime dd_class:n] ? @"存在" : @"未找到"]];
+    }
+    return [lines componentsJoinedByString:@"\n"];
 }
 
 #pragma mark - 模型属性挂钩
@@ -67,15 +93,20 @@
 - (void)hookOrderModelClass:(NSString *)name {
     Class cls = [DDRuntime dd_class:name];
     if (!cls) { [DDConfig log:@"model %@ not found", name]; return; }
-    if ([_hookedClasses containsObject:NSStringFromClass(cls)]) return;
-    [_hookedClasses addObject:NSStringFromClass(cls)];
+    [self hookClassInstance:cls];
+}
 
+- (void)hookClassInstance:(Class)cls {
+    if (!cls) return;
+    NSString *cn = NSStringFromClass(cls);
+    if ([_hookedClasses containsObject:cn]) return;
+    [_hookedClasses addObject:cn];
     NSArray *props = [DDRuntime dd_propertyNamesOf:cls];
     NSInteger n = 0;
     for (NSString *p in props) {
         if ([self hookObjectSetterForProperty:p class:cls]) n++;
     }
-    [DDConfig log:@"hooked %@ (%ld object setters)", name, (long)n];
+    [DDConfig log:@"hooked %@ (%ld object setters)", cn, (long)n];
 }
 
 // 只挂钩形如 v@:@ 的 setter（对象参数），避免标量参数 + performSelector 崩溃
