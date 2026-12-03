@@ -26,6 +26,13 @@
 @property (nonatomic, strong) UISwitch *swFakeLoc;
 @property (nonatomic, strong) UISlider *slSpeed;
 @property (nonatomic, strong) UISlider *slAlpha;
+@property (nonatomic, strong) UITextView *diagView;
+@end
+
+@interface DDPanelController ()
+- (NSString *)diagText;
+- (void)onRefreshDiag;
+- (void)onCopyLog;
 @end
 
 @implementation DDPanelController
@@ -58,6 +65,31 @@
     self.slAlpha.value = c.floatAlpha;
     [self.slAlpha addTarget:self action:@selector(onAlpha:) forControlEvents:UIControlEventValueChanged];
     [self.view addSubview:self.slAlpha]; y += 40;
+
+    // ---- 运行状态 / 日志 ----
+    UILabel *diagTitle = [self label:@"运行状态" y:y]; (void)diagTitle; y += 22;
+    diagView = [[UITextView alloc] initWithFrame:CGRectMake(16, y, 260, 150)];
+    diagView.editable = NO;
+    diagView.font = [UIFont systemFontOfSize:11];
+    diagView.textColor = [UIColor whiteColor];
+    diagView.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+    diagView.layer.cornerRadius = 8;
+    diagView.text = [self diagText];
+    [self.view addSubview:diagView];
+    y += 158;
+
+    UIButton *refresh = [UIButton buttonWithType:UIButtonTypeSystem];
+    refresh.frame = CGRectMake(16, y, 120, 32);
+    [refresh setTitle:@"刷新状态" forState:UIControlStateNormal];
+    [refresh addTarget:self action:@selector(onRefreshDiag) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:refresh];
+
+    UIButton *copyLog = [UIButton buttonWithType:UIButtonTypeSystem];
+    copyLog.frame = CGRectMake(150, y, 126, 32);
+    [copyLog setTitle:@"复制日志" forState:UIControlStateNormal];
+    [copyLog addTarget:self action:@selector(onCopyLog) forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:copyLog];
+    y += 42;
 
     UIButton *add = [UIButton buttonWithType:UIButtonTypeSystem];
     add.frame = CGRectMake(16, y, 120, 32);
@@ -114,6 +146,25 @@
 }
 - (void)onDelScheme { [[DDConfig shared] deleteSchemeAtIndex:[DDConfig shared].currentSchemeIndex]; }
 - (void)onClose { [self dismissViewControllerAnimated:YES completion:nil]; }
+
+- (NSString *)diagText {
+    NSMutableString *m = [NSMutableString string];
+    [m appendString:[[DDOrderCapture shared] diagnostics] ?: @""];
+    [m appendString:@"\n\n---- 最近日志 ----\n"];
+    NSArray *logs = [DDConfig recentLogs];
+    NSArray *tail = logs;
+    if (logs.count > 12) tail = [logs subarrayWithRange:NSMakeRange(logs.count - 12, 12)];
+    [m appendString:tail.count ? [tail componentsJoinedByString:@"\n"] : @"(无)"];
+    return m;
+}
+
+- (void)onRefreshDiag { self.diagView.text = [self diagText]; }
+
+- (void)onCopyLog {
+    NSString *t = self.diagView.text ?: @"";
+    [UIPasteboard generalPasteboard].string = t;
+    [DDConfig log:@"日志已复制"];
+}
 
 @end
 
