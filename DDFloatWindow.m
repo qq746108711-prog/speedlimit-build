@@ -3,7 +3,7 @@
 #import "DDConfig.h"
 
 @interface DDFloatWindow () <UIGestureRecognizerDelegate>
-@property (nonatomic, strong) UIWindow *window;
+@property (nonatomic, strong, readwrite) UIWindow *window;
 @property (nonatomic, strong) UILabel *statusLabel;
 @property (nonatomic, strong) UITableView *table;
 @property (nonatomic, strong) NSArray<NSString *> *rows;

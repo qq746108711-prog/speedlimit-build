@@ -10,6 +10,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)hide;
 - (void)toggle;
 @property (nonatomic, assign) BOOL visible;
+@property (nonatomic, strong, readonly) UIWindow *window;
 @end
 
 NS_ASSUME_NONNULL_END
