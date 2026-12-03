@@ -12,12 +12,6 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSArray<NSString *> *)dd_classMethodsOf:(Class)cls;
 + (NSArray<NSString *> *)dd_propertyNamesOf:(Class)cls;
 
-// 用 block 替换某个类的实例方法（自动处理未实现）
-+ (void)dd_hookInstanceSelector:(SEL)sel
-                        onClass:(Class)cls
-                     usingBlock:(id)block
-                         withImp:(IMP)newImp;
-
 // 通用 Method Swizzling
 + (void)dd_swizzle:(Class)cls
               sel:(SEL)a

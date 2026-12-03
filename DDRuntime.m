@@ -87,9 +87,9 @@
     [inv invoke];
     id ret = nil;
     if (sig.methodReturnLength) {
-        __unsafe_unretained id r = nil;
-        [inv returnValue:&r];
-        ret = r;
+        void *buf = alloca(sig.methodReturnLength);
+        [inv getReturnValue:buf];
+        ret = [NSValue valueWithBytes:buf objCType:sig.methodReturnType];
     }
     return ret;
 }
