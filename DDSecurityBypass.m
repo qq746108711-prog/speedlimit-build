@@ -58,9 +58,9 @@ static BOOL gInstalled = NO;
             if (sig.numberOfArguments != 2) continue;   // 只要无参方法
             if ([encS hasPrefix:@"B"] || [encS hasPrefix:@"c"]) {
                 method_setImplementation(ms[i], imp_implementationWithBlock(^BOOL(id _s){ return NO; }));
-            } else if (strchr("iIlLqQsS", encS[0])) {
+            } else if (strchr("iIlLqQsS", enc[0])) {
                 method_setImplementation(ms[i], imp_implementationWithBlock(^NSInteger(id _s){ return 0; }));
-            } else if (encS[0] == '@') {
+            } else if (enc[0] == '@') {
                 method_setImplementation(ms[i], imp_implementationWithBlock(^id(id _s){ return nil; }));
             }
         }
