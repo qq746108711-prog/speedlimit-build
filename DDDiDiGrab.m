@@ -68,14 +68,14 @@
 
     // ---- 运行状态 / 日志 ----
     UILabel *diagTitle = [self label:@"运行状态" y:y]; (void)diagTitle; y += 22;
-    diagView = [[UITextView alloc] initWithFrame:CGRectMake(16, y, 260, 150)];
-    diagView.editable = NO;
-    diagView.font = [UIFont systemFontOfSize:11];
-    diagView.textColor = [UIColor whiteColor];
-    diagView.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
-    diagView.layer.cornerRadius = 8;
-    diagView.text = [self diagText];
-    [self.view addSubview:diagView];
+    self.diagView = [[UITextView alloc] initWithFrame:CGRectMake(16, y, 260, 150)];
+    self.diagView.editable = NO;
+    self.diagView.font = [UIFont systemFontOfSize:11];
+    self.diagView.textColor = [UIColor whiteColor];
+    self.diagView.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+    self.diagView.layer.cornerRadius = 8;
+    self.diagView.text = [self diagText];
+    [self.view addSubview:self.diagView];
     y += 158;
 
     UIButton *refresh = [UIButton buttonWithType:UIButtonTypeSystem];
