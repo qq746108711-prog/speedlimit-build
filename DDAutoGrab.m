@@ -110,14 +110,14 @@ static NSTimeInterval gLastGrab = 0;
     DDConfig *c = [DDConfig shared];
     if (!c.masterEnabled) return;
 
-    NSString *oid = [DDFilterEngine dd_string:order[@"oid"]] ?: [DDFilterEngine dd_string:order[@"orderId"]];
+    NSString *oid = ([DDFilterEngine dd_string:order[@"oid"]] ? [DDFilterEngine dd_string:order[@"oid"]] : [DDFilterEngine dd_string:order[@"orderId"]]);
     if (!oid) return;
 
     NSString *reason = nil;
     BOOL ok = [[DDFilterEngine shared] acceptOrder:order rule:c.currentRule reason:&reason];
-    [DDConfig log:@"order %@ : %@ (%@)", oid, ok ? @"ACCEPT" : @"skip", reason ?: @"-"];
+    [DDConfig log:@"order %@ : %@ (%@)", oid, ok ? @"ACCEPT" : @"skip", reason ? reason : @"-"];
 
-    [self showToast:[NSString stringWithFormat:@"%@ %@ (%@)", ok ? @"✅" : @"⛔", oid, reason ?: @"-"]];
+    [self showToast:[NSString stringWithFormat:@"%@ %@ (%@)", ok ? @"✅" : @"⛔", oid, reason ? reason : @"-"]];
 
     if (!ok || !c.autoGrabEnabled) return;
 
@@ -142,12 +142,12 @@ static NSTimeInterval gLastGrab = 0;
     Class cls = [DDRuntime dd_class:@"HMRequest"];
     if (!cls) return NO;
 
-    NSString *oid = [DDFilterEngine dd_string:order[@"oid"]] ?: [DDFilterEngine dd_string:order[@"orderId"]];
-    NSString *uid = [DDConfig shared].boundRiderId ?: @"";
+    NSString *oid = ([DDFilterEngine dd_string:order[@"oid"]] ? [DDFilterEngine dd_string:order[@"oid"]] : [DDFilterEngine dd_string:order[@"orderId"]]);
+    NSString *uid = [DDConfig shared].boundRiderId ? [DDConfig shared].boundRiderId : @"";
     NSNumber *lat = @0, *lng = @0;
     // 取订单起点作为抢单位置（与 App 行为一致：用当前定位）
-    lat = order[@"fromLat"] ?: order[@"startLat"] ?: @0;
-    lng = order[@"fromLng"] ?: order[@"startLng"] ?: @0;
+    lat = (order[@"fromLat"] ? order[@"fromLat"] : (order[@"startLat"] ? order[@"startLat"] : @0));
+    lng = (order[@"fromLng"] ? order[@"fromLng"] : (order[@"startLng"] ? order[@"startLng"] : @0));
 
     NSDictionary *params = @{
         @"did": uid,
@@ -156,10 +156,10 @@ static NSTimeInterval gLastGrab = 0;
         @"oid": oid,
         @"acceptLimitFlag": @YES,
         @"acceptOrderType": @1,
-        @"serviceMode": order[@"serviceMode"] ?: @0,
+        @"serviceMode": order[@"serviceMode"] ? order[@"serviceMode"] : @0,
         @"driverAcceptBargain": @0,
         @"distanceCheck": @0,
-        @"tripId": order[@"tripId"] ?: @""
+        @"tripId": order[@"tripId"] ? order[@"tripId"] : @""
     };
     NSDictionary *req = @{ @"apiName": @"freight.o.d.acceptOrder", @"apiVersion": @"1.0.0", @"params": params };
 
@@ -180,7 +180,7 @@ static NSTimeInterval gLastGrab = 0;
         }
         if (!inst) continue;
         id ret = [DDRuntime dd_call:inst selector:name args:@[req, [NSNull null], [NSNull null]]];
-        [DDConfig log:@"acceptOrder via HMRequest %@ -> %@", name, ret ?: @"(void)");
+        [DDConfig log:@"acceptOrder via HMRequest %@ -> %@", name, ret ? ret : @"(void)"];
         return YES;
     }
     return NO;

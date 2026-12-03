@@ -29,6 +29,7 @@ static CLLocation *gFakeLocation = nil;
 }
 
 - (void)setFakeCoordinate:(CLLocationCoordinate2D)coord {
+    _active = YES;
     _fakeCoordinate = coord;
     gFakeLocation = [[CLLocation alloc] initWithCoordinate:coord altitude:0
                                           horizontalAccuracy:5 verticalAccuracy:5
@@ -38,7 +39,7 @@ static CLLocation *gFakeLocation = nil;
 - (void)clear { gFakeLocation = nil; _active = NO; }
 
 - (BOOL)active {
-    return [DDConfig shared].fakeLocEnabled && gFakeLocation != nil;
+    return _active && [DDConfig shared].fakeLocEnabled && gFakeLocation != nil;
 }
 
 #pragma mark - CLLocationManager
