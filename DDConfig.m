@@ -82,7 +82,6 @@ static NSString *const kDDStoreKey = @"com.dd.grab.config.v1";
         _schemes = [NSMutableArray array];
         _currentSchemeIndex = 0;
         _floatAlpha = 0.85;
-        _grabInterval = 1.0;
     }
     return self;
 }

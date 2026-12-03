@@ -96,17 +96,18 @@
     if (class_getInstanceMethod(cls, alt)) return NO;
 
     __weak typeof(self) weakSelf = self;
+    __block IMP origHolder = NULL;   // __block：block 内可见赋值
     id block = ^(id selfObj, id value) {
-        // 1) 调原实现
-        @try { [selfObj performSelector:alt withObject:value]; }
-        @catch (__unused NSException *e) {}
+        // 1) 直接调原 setter 实现（避免 performSelector 的 -Warc-performSelector-leaks）
+        if (origHolder) ((void (*)(id, SEL, id))origHolder)(selfObj, alt, value);
         // 2) 记录
         [weakSelf storeValue:value forKey:prop onObject:selfObj];
     };
     IMP newImp = imp_implementationWithBlock(block);
-    IMP origImp = class_replaceMethod(cls, sel, newImp, enc);
-    if (!origImp) return NO;
-    if (!class_addMethod(cls, alt, origImp, enc)) return NO;
+    IMP prev = class_replaceMethod(cls, sel, newImp, enc);
+    if (!prev) return NO;
+    origHolder = prev;
+    if (!class_addMethod(cls, alt, prev, enc)) return NO;
     return YES;
 }
 
