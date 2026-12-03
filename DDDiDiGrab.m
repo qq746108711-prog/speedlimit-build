@@ -152,6 +152,9 @@
 
 #pragma mark - 入口（替代 Logos %ctor / %hook UIApplication）
 
+@interface DDTweakLoader : NSObject
+@end
+
 @implementation DDTweakLoader
 
 + (void)load {
