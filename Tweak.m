@@ -43,7 +43,7 @@ static inline void JDGHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
 // ===== JDGCommon.h =====
 //
 //  JDGCommon.h
-//  京东秒送骑士 · 抢单助手（同构复刻版）
+//  滴滴送货司机 · 抢单助手（按照「达达/京东版」一比一移植）
 //
 //  公共定义：日志、单例、坐标/距离工具、运行时工具
 //
@@ -80,6 +80,7 @@ static inline CLLocationDistance JDG_Distance(CLLocationCoordinate2D a, CLLocati
 + (BOOL)classExists:(NSString *)name;
 + (BOOL)swizzle:(NSString *)className selector:(NSString *)selName replacement:(IMP)replacement original:(IMP *)out;
 + (NSArray<NSString *> *)classesMatching:(NSArray<NSString *> *)candidates;
++ (UIView *)findView:(UIView *)v withLabels:(NSArray<NSString *> *)labels;
 @end
 
 
@@ -226,6 +227,7 @@ typedef NS_ENUM(NSInteger, JDGAppFamily) {
     JDGAppFamilyUnknown = 0,
     JDGAppFamilyJDMS,      // 京东秒送 / 达达骑士（LPD / HB 服务族）
     JDGAppFamilyEle,       // 饿了么蜂鸟（elezhongbao / ELMPizza）
+    JDGAppFamilyDiDi,      // 滴滴送货司机（ExpressDriver / Hummer / Driver* 协议族）
 };
 
 @interface JDGPlatform : NSObject
@@ -467,6 +469,26 @@ typedef void (^JDGLicenseCompletion)(BOOL ok, NSString *message, NSString *expir
     return r;
 }
 
+
++ (UIView *)findView:(UIView *)v withLabels:(NSArray<NSString *> *)labels {
+    if (!v) return nil;
+    NSString *t = nil;
+    if ([v isKindOfClass:[UIButton class]]) {
+        t = [(UIButton *)v currentTitle] ?: [[(UIButton *)v titleLabel] text];
+    } else if ([v isKindOfClass:[UILabel class]]) {
+        t = [(UILabel *)v text];
+    }
+    if (t.length) {
+        for (NSString *L in labels) {
+            if ([t rangeOfString:L options:NSCaseInsensitiveSearch].location != NSNotFound) return v;
+        }
+    }
+    for (UIView *sub in v.subviews) {
+        UIView *r = [self findView:sub withLabels:labels];
+        if (r) return r;
+    }
+    return nil;
+}
 @end
 
 // ===== JDGConfig.m =====
@@ -690,23 +712,30 @@ static NSString *const kJDGCacheFile = @"dd_sevier_chach.dat";   // 与样本一
     if (![d isKindOfClass:[NSDictionary class]]) return nil;
     JDGOrder *o = [JDGOrder new];
     o.raw = d;
-    o.orderId  = [self firstString:@[d[@"order_id"], d[@"orderId"], d[@"id"]]];
-    o.shop     = [self firstString:@[d[@"shop"], d[@"supplier_name"], d[@"merchant_name"]]];
-    o.pickAddr = [self firstString:@[d[@"pick_address"], d[@"broadcast_order_pick_address"], d[@"pick_site"]]];
-    o.toAddr   = [self firstString:@[d[@"to_addr"], d[@"receiver_address"], d[@"delivery_site"]]];
-    o.remark   = [self firstString:@[d[@"remark"], d[@"remark_info"], d[@"note"]]];
+    // ===== 滴滴送货司机字段映射 =====
+    o.orderId  = [self firstString:@[d[@"oid"], d[@"orderId"], d[@"order_id"], d[@"id"]]];
+    o.shop     = [self firstString:@[d[@"startPosName"], d[@"supplier_name"], d[@"shop"], d[@"merchant_name"]]];
+    o.pickAddr = [self firstString:@[d[@"startPosName"], d[@"startPoiAddressAll"], d[@"pick_address"],
+                                     d[@"broadcast_order_pick_address"], d[@"pick_site"]]];
+    o.toAddr   = [self firstString:@[d[@"endPosName"], d[@"endPosAddress"], d[@"endPosAddressAll"],
+                                     d[@"to_addr"], d[@"receiver_address"], d[@"delivery_site"]]];
+    o.remark   = [self firstString:@[d[@"remark"], d[@"remark_info"], d[@"desc"], d[@"orderDesc"], d[@"note"]]];
 
-    // 金额：分 → 元
+    // 金额：滴滴是「元」，达达/蜂鸟的 worth_cents 是「分」
     double cents = [JDGUtil doubleOf:d[@"worth_cents"]];
-    double income = [self firstDouble:@[d[@"income"], d[@"totalEarnings"], d[@"amount"]]];
+    double income = [self firstDouble:@[d[@"orderPrice"], d[@"orderFloatPrice"], d[@"dynamicPrice"],
+                                       d[@"totalEarnings"], d[@"income"], d[@"amount"]]];
     o.income = cents > 0 ? cents / 100.0 : income;
 
-    o.minutes = (NSInteger)[self firstDouble:@[d[@"minutes"], d[@"delivery_time"], d[@"predict_minutes"]]];
+    o.minutes = (NSInteger)[self firstDouble:@[d[@"useTime"], d[@"etaTime"], d[@"predict_ts"],
+                                              d[@"minutes"], d[@"delivery_time"], d[@"predict_minutes"]]];
 
-    // 距离：米 → 公里
-    double fromM = [self firstDouble:@[d[@"from_dist"], d[@"knight_to_merchant_distance"],
-                                       d[@"merchant_customer_distance"], d[@"fetch_distance"]]];
-    double toM   = [self firstDouble:@[d[@"to_dist"], d[@"to_dist_raw"], d[@"receiver_distance"], d[@"distance"]]];
+    // 距离：米 → 公里（滴滴 distance/to_dist/to_dist_raw/from_dist/fetch_distance）
+    double fromM = [self firstDouble:@[d[@"from_dist"], d[@"fetch_distance"], d[@"to_dist"],
+                                       d[@"to_dist_raw"], d[@"knight_to_merchant_distance"],
+                                       d[@"merchant_customer_distance"]]];
+    double toM   = [self firstDouble:@[d[@"distance"], d[@"to_dist_raw"], d[@"to_dist"],
+                                       d[@"receiver_distance"], d[@"delivery_distance"]]];
     o.fromKm = fromM > 100 ? fromM / 1000.0 : fromM;
     o.toKm   = toM   > 100 ? toM   / 1000.0 : toM;
 
@@ -717,7 +746,8 @@ static NSString *const kJDGCacheFile = @"dd_sevier_chach.dat";   // 与样本一
 
     // 标签合集
     NSMutableArray *tags = [NSMutableArray array];
-    for (NSString *k in @[@"tags", @"baseTags", @"activityTags", @"important_order_tags", @"convention_order_tags"]) {
+    for (NSString *k in @[@"tagList", @"tags", @"baseTags", @"activityTags",
+                          @"important_order_tags", @"convention_order_tags"]) {
         id v = d[k];
         if ([v isKindOfClass:[NSArray class]]) {
             for (id t in v) { NSString *s = [JDGUtil stringOf:t]; if (s.length) [tags addObject:s]; }
@@ -743,12 +773,12 @@ static NSString *const kJDGCacheFile = @"dd_sevier_chach.dat";   // 与样本一
     }
     o.itemsText = [items componentsJoinedByString:@"、"];
 
-    // 坐标
-    double plat = [JDGUtil doubleOf:d[@"shop_lat"] ?: d[@"supplier_lat"]];
-    double plng = [JDGUtil doubleOf:d[@"shop_lng"] ?: d[@"supplier_lng"]];
+    // 坐标（滴滴：fromLat/fromLng、startLat/startLng、supplier_lat/lng）
+    double plat = [JDGUtil doubleOf:d[@"fromLat"] ?: d[@"startLat"] ?: d[@"shop_lat"] ?: d[@"supplier_lat"]];
+    double plng = [JDGUtil doubleOf:d[@"fromLng"] ?: d[@"startLng"] ?: d[@"shop_lng"] ?: d[@"supplier_lng"]];
     if (plat || plng) { o.hasPickCoord = YES; o.pickCoord = CLLocationCoordinate2DMake(plat, plng); }
-    double tlat = [JDGUtil doubleOf:d[@"to_lat"] ?: d[@"receiver_lat"]];
-    double tlng = [JDGUtil doubleOf:d[@"to_lng"] ?: d[@"receiver_lng"]];
+    double tlat = [JDGUtil doubleOf:d[@"toLat"] ?: d[@"endLat"] ?: d[@"to_lat"] ?: d[@"receiver_lat"]];
+    double tlng = [JDGUtil doubleOf:d[@"toLng"] ?: d[@"endLng"] ?: d[@"to_lng"] ?: d[@"receiver_lng"]];
     if (tlat || tlng) { o.hasToCoord = YES; o.toCoord = CLLocationCoordinate2DMake(tlat, tlng); }
     return o;
 }
@@ -886,19 +916,26 @@ static BOOL JDGInAnyCircle(CLLocationCoordinate2D coord, NSArray<JDGCircle *> *c
     NSArray *jdClasses = @[@"LPDUserConfigModel", @"HBOrderCrowdGrabPreAction", @"HBOrderDataPrefetcher",
                            @"JCommonServiceController", @"SimpleRiderManager", @"LMXLocationInfo"];
     NSArray *eleClasses = @[@"ELMPizzaBridgeHelper", @"ELEGrabDeviceId", @"ELPKnightManager"];
-    NSInteger jd = 0, ele = 0;
+    // 滴滴送货司机：Hummer 网络桥 + Driver* 订单协议 + DiRisk 风控
+    NSArray *ddClasses = @[@"HMRequest", @"HMWebSocket", @"DriverOrderComingReq", @"DriverNewOrderComingReq",
+                           @"DriverOrderDetail", @"DriverGrabOrderReq", @"DiRiskBaseEncrypt",
+                           @"OSCRisk", @"EDApolloHelper"];
+    NSInteger jd = 0, ele = 0, dd = 0;
     for (NSString *n in jdClasses) if (NSClassFromString(n)) jd++;
     for (NSString *n in eleClasses) if (NSClassFromString(n)) ele++;
-    if (jd >= ele && jd > 0)      { self.family = JDGAppFamilyJDMS; }
+    for (NSString *n in ddClasses) if (NSClassFromString(n)) dd++;
+    if (dd > 0)                   { self.family = JDGAppFamilyDiDi; }
+    else if (jd >= ele && jd > 0) { self.family = JDGAppFamilyJDMS; }
     else if (ele > 0)             { self.family = JDGAppFamilyEle;  }
     else                          { self.family = JDGAppFamilyUnknown; }
-    JDG_LOG(@"🧩 目标识别: %@ (jd=%ld ele=%ld)", self.familyName, (long)jd, (long)ele);
+    JDG_LOG(@"🧩 目标识别: %@ (didi=%ld jd=%ld ele=%ld)", self.familyName, (long)dd, (long)jd, (long)ele);
 }
 
 - (NSString *)familyName {
     switch (self.family) {
         case JDGAppFamilyJDMS: return @"京东秒送骑士";
         case JDGAppFamilyEle:  return @"蜂鸟众包";
+        case JDGAppFamilyDiDi: return @"滴滴送货司机";
         default:               return @"未知 App";
     }
 }
@@ -908,7 +945,11 @@ static BOOL JDGInAnyCircle(CLLocationCoordinate2D coord, NSArray<JDGCircle *> *c
 static NSArray<NSString *> *JDGGrabSelectors(void) {
     return @[@"grabOrder:", @"grabOrder:completion:", @"onGrabOrder:", @"onGrab:",
              @"acceptOrder:", @"acceptOrder:completion:", @"grabCrowdOrder:",
-             @"grabCrowdOrder:completion:", @"clickGrab:", @"handleGrab:", @"grab:"];
+             @"grabCrowdOrder:completion:", @"clickGrab:", @"handleGrab:", @"grab:",
+             // 滴滴
+             @"acceptTaskAction:", @"acceptOrder:orderType:", @"onAcceptOrder:", @"accept:",
+             @"buyItNow", @"buyItNow:", @"grabWithOrderId:", @"handleAccept:",
+             @"acceptNewOrder:", @"doAcceptOrder:", @"onGrabButton:"];
 }
 
 - (BOOL)grabOrder:(JDGOrder *)order context:(id)context {
@@ -1034,7 +1075,10 @@ static NSArray<NSString *> *JDGGrabSelectors(void) {
     if (!request.URL.absoluteString.length) return;
     NSString *url = request.URL.absoluteString;
     BOOL relevant = [url containsString:@"grab_center_orders"] || [url containsString:@"crowd"] ||
-                    [url containsString:@"grabCrowdOrders"] || [url containsString:@"delivery_query"];
+                    [url containsString:@"grabCrowdOrders"] || [url containsString:@"delivery_query"] ||
+                    // 滴滴
+                    [url containsString:@"freight"] || [url containsString:@"WholeCity"] ||
+                    [url containsString:@"acceptOrder"] || [url containsString:@"dispatch"];
     if (!relevant) return;
     NSDictionary *t = @{
         @"url": url,
@@ -1056,35 +1100,103 @@ static NSArray<NSString *> *JDGGrabSelectors(void) {
         JDG_LOG(@"❌ 无可用请求模板，无法兜底抢单");
         return NO;
     }
-    NSString *body = [[NSString alloc] initWithData:t[@"body"] encoding:NSUTF8StringEncoding];
-    NSString *grabURL = t[@"url"];
-    // 列表 → 抢单 接口替换（与样本一致的 xtop 路由）
-    grabURL = [grabURL stringByReplacingOccurrencesOfString:@"grab_center_orders"
-                                                 withString:@"grabCrowdOrders"];
-    if ([grabURL containsString:@"/v2/crowd/"]) {
-        grabURL = [grabURL stringByReplacingOccurrencesOfString:@"/v2/crowd/grab_center_orders"
-                                                     withString:@"/v2/crowd/grab_crowd_orders"];
+    // ===== 滴滴：优先走 Hummer 网络桥 HMRequest（带应用自身签名），其次 UI 模拟点击 =====
+    if ([self replayViaHMRequest:orderId]) {
+        JDG_LOG(@"🎯 克隆抢单(HMRequest) %@", orderId);
+        return YES;
     }
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:grabURL]];
-    req.HTTPMethod = @"POST";
-    req.timeoutInterval = 5;
-    for (NSString *k in [t[@"headers"] allKeys]) {
-        @try { [req setValue:t[@"headers"][k] forHTTPHeaderField:k]; } @catch (__unused NSException *e) {}
+    if ([self replayViaUITap]) {
+        JDG_LOG(@"🎯 克隆抢单(UI点击) %@", orderId);
+        return YES;
     }
-    NSString *payload = body.length ? body : @"{}";
-    if (![payload containsString:@"order_id"]) {
-        payload = [NSString stringWithFormat:@"{\"order_id\":\"%@\"}", orderId];
-    }
-    req.HTTPBody = [payload dataUsingEncoding:NSUTF8StringEncoding];
+    JDG_LOG(@"❌ 无可用请求模板，无法兜底抢单");
+    return NO;
+}
 
-    NSURLSession *session = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration defaultSessionConfiguration]];
-    [[session dataTaskWithRequest:req completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
-        NSString *text = data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : @"";
-        BOOL ok = [text containsString:@"\"code\":0"] || [text containsString:@"\"success\":1"] ||
-                  [text containsString:@"\"code\":200"];
-        JDG_LOG(@"%@ 克隆抢单 %@ → %@", ok ? @"✅" : @"❌", orderId, err.localizedDescription ?: [text substringToIndex:MIN(80, text.length)]);
-    }] resume];
-    return YES;
+#pragma mark - 滴滴兜底：HMRequest
+
+- (BOOL)replayViaHMRequest:(NSString *)orderId {
+    Class cls = NSClassFromString(@"HMRequest");
+    if (!cls) return NO;
+
+    NSString *uid = [self diDiUID];
+    NSDictionary *params = @{
+        @"did": uid ?: @"",
+        @"lat": @0,
+        @"lng": @0,
+        @"oid": orderId,
+        @"acceptLimitFlag": @YES,
+        @"acceptOrderType": @1,
+        @"serviceMode": @0,
+        @"driverAcceptBargain": @0,
+        @"distanceCheck": @0,
+        @"tripId": @""
+    };
+    NSDictionary *req = @{ @"apiName": @"freight.o.d.acceptOrder",
+                           @"apiVersion": @"1.0.0",
+                           @"params": params };
+
+    NSArray<NSString *> *cands = @[
+        @"postRequest:success:fail:", @"post:success:fail:", @"sendRequest:success:fail:",
+        @"requestWithParameters:success:fail:", @"sendWithParameters:",
+        @"enqueueRequest:completion:", @"sendRequest:", @"post:", @"request:"
+    ];
+    id inst = nil;
+    for (NSString *sing in @[@"sharedInstance", @"shared", @"sharedRequest", @"sharedManager", @"defaultInstance"]) {
+        SEL ss = NSSelectorFromString(sing);
+        if ([cls respondsToSelector:ss]) {
+            @try { id v = ((id (*)(id, SEL))objc_msgSend)(cls, ss); if (v) { inst = v; break; } }
+            @catch (__unused NSException *e) {}
+        }
+    }
+    for (NSString *name in cands) {
+        SEL sel = NSSelectorFromString(name);
+        id target = [inst respondsToSelector:sel] ? inst : ([cls instancesRespondToSelector:sel] ? cls : nil);
+        if (!target) continue;
+        @try {
+            NSMethodSignature *sig = [target methodSignatureForSelector:sel];
+            if (!sig) continue;
+            NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
+            inv.target = target; inv.selector = sel;
+            NSUInteger argc = sig.numberOfArguments;
+            for (NSUInteger i = 2; i < argc; i++) {
+                const char *ty = [sig getArgumentTypeAtIndex:i];
+                if (ty[0] == '@') {
+                    id arg = (i == 2) ? req : (id)[NSNull null];
+                    [inv setArgument:&arg atIndex:i];
+                } else if (ty[0] == 'B') {
+                    BOOL b = YES; [inv setArgument:&b atIndex:i];
+                }
+            }
+            [inv invoke];
+            return YES;
+        } @catch (__unused NSException *e) {}
+    }
+    return NO;
+}
+
+- (BOOL)replayViaUITap {
+    __block BOOL tapped = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIWindow *win = [UIApplication sharedApplication].keyWindow;
+        UIView *hit = [JDGUtil findView:win withLabels:@[@"立即抢", @"抢单", @"接单", @"立即接单", @"抢"]];
+        if ([hit isKindOfClass:[UIControl class]]) {
+            [(UIControl *)hit sendActionsForControlEvents:UIControlEventTouchUpInside];
+            tapped = YES;
+        }
+    });
+    for (int i = 0; i < 20 && !tapped; i++) usleep(100000);
+    return tapped;
+}
+
+- (NSString *)diDiUID {
+    NSString *v = [JDGUtil stringOf:[JDGLicense shared].boundRiderId];
+    if (v.length) return v;
+    for (NSString *k in @[@"uid", @"did", @"userId", @"driverId"]) {
+        NSString *x = [JDGUtil stringOf:[[NSUserDefaults standardUserDefaults] objectForKey:k]];
+        if (x.length) return x;
+    }
+    return @"";
 }
 
 - (void)setWorkStatusOnline:(BOOL)online context:(id)context {
@@ -1582,6 +1694,93 @@ void JDG_hook_setLogicalLongitude(id self, SEL _cmd, double v) {
     if (orig_setLogicalLongitude) orig_setLogicalLongitude(self, _cmd, v);
 }
 
+// ===== JDGDiagnostics.m =====
+//
+//  JDGDiagnostics.m
+//  滴滴专属：HMRequest 方法探测 + 定位链挂钩（1:1 保留原有的「探测优先」思路）
+//
+
+@interface JDGDiagnostics : NSObject
++ (void)dumpHMRequestMethods;
++ (void)installDiDiLocationHooks;
+@end
+
+@implementation JDGDiagnostics
+
++ (void)dumpHMRequestMethods {
+    Class cls = NSClassFromString(@"HMRequest");
+    if (!cls) { JDG_LOG(@"🔎 HMRequest 不存在"); return; }
+    unsigned n = 0;
+    Method *ms = class_copyMethodList(cls, &n);
+    JDG_LOG(@"🔎 HMRequest 实例方法 %u 个:", n);
+    if (ms) {
+        for (unsigned i = 0; i < n; i++) {
+            SEL sel = method_getName(ms[i]);
+            const char *enc = method_getTypeEncoding(ms[i]);
+            JDG_LOG(@"   - %s   %s", sel_getName(sel), enc ?: "?");
+        }
+        free(ms);
+    }
+    // 同时看 HMWebSocket / HMApi 之类
+    for (NSString *cn in @[@"HMWebSocket", @"HMRequest", @"HMNetwork", @"HMAPI", @"HMApi"]) {
+        Class c = NSClassFromString(cn);
+        if (!c) continue;
+        unsigned m2 = 0;
+        Method *arr = class_copyMethodList(object_getClass(c), &m2);
+        if (arr) {
+            for (unsigned i = 0; i < m2; i++) {
+                JDG_LOG(@"   + %@ +%s", cn, sel_getName(method_getName(arr[i])));
+            }
+            free(arr);
+        }
+    }
+}
+
++ (void)installDiDiLocationHooks {
+    // CLLocationManager
+    Class mgr = NSClassFromString(@"CLLocationManager");
+    if (mgr) {
+        unsigned n = 0;
+        Method *ms = class_copyMethodList(mgr, &n);
+        if (ms) {
+            for (unsigned i = 0; i < n; i++) {
+                NSString *sn = NSStringFromSelector(method_getName(ms[i]));
+                if ([sn isEqualToString:@"location"]) {
+                    // 只记录，实际替换在 JDGLocation 里做（避免重复挂）
+                    JDG_LOG(@"📍 CLLocationManager -%@", sn);
+                }
+            }
+            free(ms);
+        }
+    }
+    // 滴滴定位类：把 setLatitude:/setLongitude:/setLat:/setLng: 逐个换成假坐标
+    for (NSString *cn in @[@"OSCGPSDispatch", @"OSCGPSBizDataProvider", @"OSCGpsAcc",
+                           @"BNLKLocationManager", @"EDBaiduMapView", @"LMXLocationInfo",
+                           @"DDLocation", @"DiDiLocation"]) {
+        Class c = NSClassFromString(cn);
+        if (!c) continue;
+        for (NSString *selName in @[@"setLatitude:", @"setLongitude:", @"setLat:", @"setLng:",
+                                    @"setLogicalLatitude:", @"setLogicalLongitude:"]) {
+            SEL sel = NSSelectorFromString(selName);
+            if (!sel || ![c instancesRespondToSelector:sel]) continue;
+            if ([selName rangeOfString:@"Lat" options:NSCaseInsensitiveSearch].location != NSNotFound &&
+                [selName rangeOfString:@"Longitude" options:NSCaseInsensitiveSearch].location == NSNotFound) {
+                IMP orig = NULL;
+                if ([JDGUtil swizzle:cn selector:selName replacement:(IMP)JDG_hook_setLogicalLatitude original:&orig]) {
+                    JDG_LOG(@"📍 已挂 %@ -%@", cn, selName);
+                }
+            } else {
+                IMP orig = NULL;
+                if ([JDGUtil swizzle:cn selector:selName replacement:(IMP)JDG_hook_setLogicalLongitude original:&orig]) {
+                    JDG_LOG(@"📍 已挂 %@ -%@", cn, selName);
+                }
+            }
+        }
+    }
+}
+
+@end
+
 // ===== JDGSecurity.m =====
 //
 //  JDGSecurity.m
@@ -1680,7 +1879,11 @@ static NSArray<NSString *> *JDGSuspiciousKeywords(void) {
 + (void)neutralizeAppGuards {
     // App 侧风控：命中即短路（返回 NO / 空），避免抢单被判定为机器
     NSArray *classes = @[@"SPJailbreakSniffer", @"TRVRuntimeSignVerifyHandler",
-                         @"RVRAppSignVerify", @"JCommonCrashLog", @"JCommonServiceController"];
+                         @"RVRAppSignVerify", @"JCommonCrashLog", @"JCommonServiceController",
+                         // 滴滴
+                         @"DiRiskBaseEncrypt", @"DiRiskBaseRSAEncrypt", @"DiRiskODRManagerInitTask",
+                         @"OSCRisk", @"OSCRiskLib", @"CCSecurityCheckConfig", @"DriverAppCheckReq",
+                         @"DDJailBrokenMonter", @"JDJRFridaCheck", @"JDJRHacker", @"RiskManager"];
     for (NSString *name in classes) {
         Class cls = NSClassFromString(name);
         if (!cls) continue;
@@ -2599,7 +2802,14 @@ static void JDGInstallSafetyHooks(void) {
                         @[@"SPJailbreakSniffer", @"isDebugged"],
                         @[@"TRVRuntimeSignVerifyHandler", @"verify"],
                         @[@"RVRAppSignVerify", @"verify"],
-                        @[@"ELEGrabDeviceId", @"isFridaDetected"] ];
+                        @[@"ELEGrabDeviceId", @"isFridaDetected"],
+                        // 滴滴
+                        @[@"DDJailBrokenMonter", @"isJailbroken"],
+                        @[@"DDJailBrokenMonter", @"isJailBreak"],
+                        @[@"JDJRFridaCheck", @"isFrida"],
+                        @[@"JDJRHacker", @"isHacked"],
+                        @[@"RiskManager", @"isRisk"],
+                        @[@"DiRiskBaseEncrypt", @"isJailbroken"] ];
     for (NSArray *p in pairs) {
         Class cls = NSClassFromString(p[0]);
         if (!cls) continue;
@@ -2615,6 +2825,18 @@ static void JDGInstallSafetyHooks(void) {
         IMP orig = NULL;
         if (s && [cfgCls instancesRespondToSelector:s]) MSHookMessageEx(cfgCls, s, (IMP)hook_YES, &orig);
     }
+    // 滴滴：听单/风控开关放行
+    for (NSString *cn in @[@"HMRequest", @"HMWebSocket", @"DiRiskBaseEncrypt"]) {
+        Class c = NSClassFromString(cn);
+        if (!c) continue;
+        for (NSString *selName in @[@"enableRisk", @"isRiskControlEnable", @"riskSwitch"]) {
+            SEL s = NSSelectorFromString(selName);
+            if (s && [c instancesRespondToSelector:s]) {
+                IMP orig = NULL;
+                MSHookMessageEx(c, s, (IMP)hook_NO, &orig);
+            }
+        }
+    }
     [JDGSecurity neutralizeAppGuards];
 }
 
@@ -2629,6 +2851,12 @@ static void JDGInstallHooks(void) {
         JDG_LOG(@"🔧 hook NSURLSession -dataTaskWithRequest:completionHandler:");
     }
 
+    // 1.5) 滴滴：HMRequest 网络桥 —— 先把方法签名打出来，便于精确化
+    [JDGDiagnostics dumpHMRequestMethods];
+
+    // 1.6) 滴滴：定位链挂钩
+    [JDGDiagnostics installDiDiLocationHooks];
+
     // 2) 自适应：全类扫描，按选择器特征挂 预取 / 刷新 / 抢单候选 / 定位 setter
     [JDGAutoHook installAll];
 
@@ -2638,14 +2866,18 @@ static void JDGInstallHooks(void) {
 
 __attribute__((constructor)) static void JDGInit(void) {
     @autoreleasepool {
-        NSArray *probe = @[@"LPDUserConfigModel", @"HBOrderCrowdGrabPreAction", @"HBOrderDataPrefetcher",
+        NSArray *probe = @[@"HMRequest", @"HMWebSocket", @"DriverOrderComingReq",
+                           @"DriverNewOrderComingReq", @"DriverOrderDetail", @"DriverGrabOrderReq",
+                           @"DiRiskBaseEncrypt", @"OSCRisk", @"EDApolloHelper",
+                           // 兼容原目标（命中才介入）
+                           @"LPDUserConfigModel", @"HBOrderCrowdGrabPreAction", @"HBOrderDataPrefetcher",
                            @"JCommonServiceController", @"SimpleRiderManager", @"LMXLocationInfo",
                            @"ELMPizzaBridgeHelper", @"ELPKnightManager"];
         BOOL matched = NO;
         for (NSString *n in probe) if (NSClassFromString(n)) { matched = YES; break; }
         if (!matched) return;      // 不是目标 App，完全不介入
 
-        JDG_LOG(@"🚀 京东秒送骑士助手 已注入 (%@)", [JDGPlatform shared].familyName);
+        JDG_LOG(@"🚀 滴滴送货司机抢单助手 已注入 (%@)", [JDGPlatform shared].familyName);
 
         dispatch_async(dispatch_get_main_queue(), ^{
             [[JDGConfig shared] load];
@@ -2654,7 +2886,7 @@ __attribute__((constructor)) static void JDGInit(void) {
             [[JDGSecurity shared] startMonitoring];
             JDGInstallHooks();
             [[JDGLicense shared] checkSaved];
-            JDG_LOG(@"✅ 就绪：双指长按屏幕可调出悬浮窗");
+            JDG_LOG(@"✅ 就绪：三指长按屏幕可调出悬浮窗（滴滴）");
         });
     }
 }
