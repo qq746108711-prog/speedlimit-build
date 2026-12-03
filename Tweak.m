@@ -1487,6 +1487,142 @@ static BOOL JDGIsLocationSetterSel(SEL sel) {
 
 @end
 
+// ===== JDGOrderLog.m =====
+//
+//  JDGOrderLog.m
+//  实时订单日志：把「看到的每一单」都记下来（不论是否命中过滤），供小窗观察
+//
+
+@interface JDGOrderLog : NSObject
++ (instancetype)shared;
+@property (nonatomic, strong) NSMutableArray<NSString *> *lines;
+- (void)push:(NSString *)line;
+- (void)clear;
+@end
+
+@implementation JDGOrderLog
+
++ (instancetype)shared {
+    static JDGOrderLog *s; static dispatch_once_t once;
+    dispatch_once(&once, ^{ s = [JDGOrderLog new]; s.lines = [NSMutableArray array]; });
+    return s;
+}
+
+- (void)push:(NSString *)line {
+    if (!line.length) return;
+    NSDateFormatter *f = [[NSDateFormatter alloc] init];
+    f.dateFormat = @"HH:mm:ss";
+    NSString *ts = [f stringFromDate:[NSDate date]];
+    @synchronized (self) {
+        [self.lines addObject:[NSString stringWithFormat:@"[%@] %@", ts, line]];
+        if (self.lines.count > 300) [self.lines removeObjectsInRange:NSMakeRange(0, self.lines.count - 300)];
+    }
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"JDGOrderLogChanged" object:nil];
+}
+
+- (void)clear {
+    @synchronized (self) { [self.lines removeAllObjects]; }
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"JDGOrderLogChanged" object:nil];
+}
+
+@end
+
+// ===== JDGLogWindow.m =====
+//
+//  JDGLogWindow.m
+//  可拖动的实时订单日志小窗（看所有订单）
+//
+
+@interface JDGLogWindow : UIWindow
+@property (nonatomic, strong) UITextView *textView;
+- (void)refresh;
+- (void)toggle;
+@end
+
+@implementation JDGLogWindow
+
++ (instancetype)shared {
+    static JDGLogWindow *w; static dispatch_once_t once;
+    dispatch_once(&once, ^{ w = [[JDGLogWindow alloc] initWithFrame:CGRectMake(10, 170, 262, 200)]; });
+    return w;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (self) {
+        self.windowLevel = UIWindowLevelAlert + 50;
+        self.backgroundColor = [UIColor colorWithWhite:0.04 alpha:0.93];
+        self.layer.cornerRadius = 12; self.clipsToBounds = YES;
+        self.rootViewController = [UIViewController new];
+        UIView *v = self.rootViewController.view;
+        v.backgroundColor = [UIColor clearColor];
+
+        UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(10, 5, 140, 20)];
+        title.text = @"实时订单日志";
+        title.font = [UIFont boldSystemFontOfSize:12];
+        title.textColor = [UIColor whiteColor];
+        [v addSubview:title];
+
+        UIButton *clr = [UIButton buttonWithType:UIButtonTypeSystem];
+        clr.frame = CGRectMake(172, 5, 38, 20);
+        [clr setTitle:@"清空" forState:UIControlStateNormal];
+        clr.titleLabel.font = [UIFont systemFontOfSize:11];
+        [clr setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        [clr addTarget:self action:@selector(onClear) forControlEvents:UIControlEventTouchUpInside];
+        [v addSubview:clr];
+
+        UIButton *cls = [UIButton buttonWithType:UIButtonTypeSystem];
+        cls.frame = CGRectMake(214, 5, 38, 20);
+        [cls setTitle:@"✕" forState:UIControlStateNormal];
+        [cls setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+        [cls addTarget:self action:@selector(onClose) forControlEvents:UIControlEventTouchUpInside];
+        [v addSubview:cls];
+
+        UITextView *tv = [[UITextView alloc] initWithFrame:CGRectMake(0, 28, 262, 172)];
+        tv.editable = NO;
+        tv.font = [UIFont systemFontOfSize:10];
+        tv.textColor = [UIColor colorWithRed:0.6 green:1 blue:0.7 alpha:1];
+        tv.backgroundColor = [UIColor clearColor];
+        [v addSubview:tv];
+        self.textView = tv;
+
+        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(onPan:)];
+        [v addGestureRecognizer:pan];
+
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(refresh)
+                                                     name:@"JDGOrderLogChanged"
+                                                   object:nil];
+        [self refresh];
+    }
+    return self;
+}
+
+- (void)refresh {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSArray *ls = [JDGOrderLog shared].lines;
+        self.textView.text = ls.count ? [ls componentsJoinedByString:@"\n"] : @"(暂无订单)";
+        if (ls.count) {
+            NSRange r = NSMakeRange(self.textView.text.length - 1, 1);
+            [self.textView scrollRangeToVisible:r];
+        }
+    });
+}
+
+- (void)onClear { [[JDGOrderLog shared] clear]; }
+- (void)onClose { self.hidden = YES; }
+- (void)toggle { self.hidden = !self.hidden; if (!self.hidden) [self refresh]; }
+
+- (void)onPan:(UIPanGestureRecognizer *)g {
+    CGPoint t = [g translationInView:self];
+    CGPoint c = self.center;
+    c.x += t.x; c.y += t.y;
+    self.center = c;
+    [g setTranslation:CGPointZero inView:self];
+}
+
+@end
+
 // ===== JDGGrabber.m =====
 //
 //  JDGGrabber.m
@@ -1621,142 +1757,6 @@ static BOOL JDGIsLocationSetterSel(SEL sel) {
             }
         }
     }
-}
-
-@end
-
-// ===== JDGOrderLog.m =====
-//
-//  JDGOrderLog.m
-//  实时订单日志：把「看到的每一单」都记下来（不论是否命中过滤），供小窗观察
-//
-
-@interface JDGOrderLog : NSObject
-+ (instancetype)shared;
-@property (nonatomic, strong) NSMutableArray<NSString *> *lines;
-- (void)push:(NSString *)line;
-- (void)clear;
-@end
-
-@implementation JDGOrderLog
-
-+ (instancetype)shared {
-    static JDGOrderLog *s; static dispatch_once_t once;
-    dispatch_once(&once, ^{ s = [JDGOrderLog new]; s.lines = [NSMutableArray array]; });
-    return s;
-}
-
-- (void)push:(NSString *)line {
-    if (!line.length) return;
-    NSDateFormatter *f = [[NSDateFormatter alloc] init];
-    f.dateFormat = @"HH:mm:ss";
-    NSString *ts = [f stringFromDate:[NSDate date]];
-    @synchronized (self) {
-        [self.lines addObject:[NSString stringWithFormat:@"[%@] %@", ts, line]];
-        if (self.lines.count > 300) [self.lines removeObjectsInRange:NSMakeRange(0, self.lines.count - 300)];
-    }
-    [[NSNotificationCenter defaultCenter] postNotificationName:@"JDGOrderLogChanged" object:nil];
-}
-
-- (void)clear {
-    @synchronized (self) { [self.lines removeAllObjects]; }
-    [[NSNotificationCenter defaultCenter] postNotificationName:@"JDGOrderLogChanged" object:nil];
-}
-
-@end
-
-// ===== JDGLogWindow.m =====
-//
-//  JDGLogWindow.m
-//  可拖动的实时订单日志小窗（看所有订单）
-//
-
-@interface JDGLogWindow : UIWindow
-@property (nonatomic, strong) UITextView *textView;
-- (void)refresh;
-- (void)toggle;
-@end
-
-@implementation JDGLogWindow
-
-+ (instancetype)shared {
-    static JDGLogWindow *w; static dispatch_once_t once;
-    dispatch_once(&once, ^{ w = [[JDGLogWindow alloc] initWithFrame:CGRectMake(10, 170, 262, 200)]; });
-    return w;
-}
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    self = [super initWithFrame:frame];
-    if (self) {
-        self.windowLevel = UIWindowLevelAlert + 50;
-        self.backgroundColor = [UIColor colorWithWhite:0.04 alpha:0.93];
-        self.layer.cornerRadius = 12; self.clipsToBounds = YES;
-        self.rootViewController = [UIViewController new];
-        UIView *v = self.rootViewController.view;
-        v.backgroundColor = [UIColor clearColor];
-
-        UILabel *title = [[UILabel alloc] initWithFrame:CGRectMake(10, 5, 140, 20)];
-        title.text = @"实时订单日志";
-        title.font = [UIFont boldSystemFontOfSize:12];
-        title.textColor = [UIColor whiteColor];
-        [v addSubview:title];
-
-        UIButton *clr = [UIButton buttonWithType:UIButtonTypeSystem];
-        clr.frame = CGRectMake(172, 5, 38, 20);
-        [clr setTitle:@"清空" forState:UIControlStateNormal];
-        clr.titleLabel.font = [UIFont systemFontOfSize:11];
-        [clr setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        [clr addTarget:self action:@selector(onClear) forControlEvents:UIControlEventTouchUpInside];
-        [v addSubview:clr];
-
-        UIButton *cls = [UIButton buttonWithType:UIButtonTypeSystem];
-        cls.frame = CGRectMake(214, 5, 38, 20);
-        [cls setTitle:@"✕" forState:UIControlStateNormal];
-        [cls setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
-        [cls addTarget:self action:@selector(onClose) forControlEvents:UIControlEventTouchUpInside];
-        [v addSubview:cls];
-
-        UITextView *tv = [[UITextView alloc] initWithFrame:CGRectMake(0, 28, 262, 172)];
-        tv.editable = NO;
-        tv.font = [UIFont systemFontOfSize:10];
-        tv.textColor = [UIColor colorWithRed:0.6 green:1 blue:0.7 alpha:1];
-        tv.backgroundColor = [UIColor clearColor];
-        [v addSubview:tv];
-        self.textView = tv;
-
-        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(onPan:)];
-        [v addGestureRecognizer:pan];
-
-        [[NSNotificationCenter defaultCenter] addObserver:self
-                                                 selector:@selector(refresh)
-                                                     name:@"JDGOrderLogChanged"
-                                                   object:nil];
-        [self refresh];
-    }
-    return self;
-}
-
-- (void)refresh {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        NSArray *ls = [JDGOrderLog shared].lines;
-        self.textView.text = ls.count ? [ls componentsJoinedByString:@"\n"] : @"(暂无订单)";
-        if (ls.count) {
-            NSRange r = NSMakeRange(self.textView.text.length - 1, 1);
-            [self.textView scrollRangeToVisible:r];
-        }
-    });
-}
-
-- (void)onClear { [[JDGOrderLog shared] clear]; }
-- (void)onClose { self.hidden = YES; }
-- (void)toggle { self.hidden = !self.hidden; if (!self.hidden) [self refresh]; }
-
-- (void)onPan:(UIPanGestureRecognizer *)g {
-    CGPoint t = [g translationInView:self];
-    CGPoint c = self.center;
-    c.x += t.x; c.y += t.y;
-    self.center = c;
-    [g setTranslation:CGPointZero inView:self];
 }
 
 @end
