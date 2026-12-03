@@ -56,6 +56,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 // 日志
 + (void)log:(NSString *)fmt, ...;
++ (NSArray<NSString *> *)recentLogs;
 
 @end
 

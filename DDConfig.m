@@ -67,6 +67,7 @@
 @end
 
 static NSString *const kDDStoreKey = @"com.dd.grab.config.v1";
+static NSMutableArray<NSString *> *gLogLines = nil;
 
 @implementation DDConfig
 
@@ -149,12 +150,17 @@ static NSString *const kDDStoreKey = @"com.dd.grab.config.v1";
     [self save];
 }
 
++ (NSArray<NSString *> *)recentLogs { return gLogLines ? [gLogLines copy] : @[]; }
+
 + (void)log:(NSString *)fmt, ... {
 #if DDDEBUG
     va_list ap; va_start(ap, fmt);
     NSString *s = [[NSString alloc] initWithFormat:fmt arguments:ap];
     va_end(ap);
     NSLog(@"[DDGrab] %@", s);
+    static dispatch_once_t once; dispatch_once(&once, ^{ gLogLines = [NSMutableArray array]; });
+    [gLogLines addObject:s];
+    if (gLogLines.count > 120) [gLogLines removeObjectAtIndex:0];
 #endif
 }
 
