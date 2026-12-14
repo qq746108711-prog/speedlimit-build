@@ -1,0 +1,41 @@
+name: compile
+
+on:
+  push:
+    paths:
+      - 'req.zip'
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+
+      - name: Build
+        run: |
+          set -e
+          mkdir -p src
+          unzip -q req.zip -d src
+          cd src/RiderNameMod
+          echo "sdk.dir=${ANDROID_SDK_ROOT:-$ANDROID_HOME}" > local.properties
+          gradle :app:assembleRelease --no-daemon --stacktrace
+          ls -l app/build/outputs/apk/release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: src/RiderNameMod/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
