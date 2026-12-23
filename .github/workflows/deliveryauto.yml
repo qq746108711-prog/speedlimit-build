@@ -1,0 +1,33 @@
+name: deliveryauto
+on:
+  push:
+    paths:
+      - 'req.zip'
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-34 build-tools;34.0.0'
+      - name: Build
+        run: |
+          set -e
+          mkdir -p src
+          unzip -q req.zip -d src
+          ls src
+          cd src/meituan-delivery-auto
+          echo "sdk.dir=${ANDROID_SDK_ROOT:-$ANDROID_HOME}" > local.properties
+          gradle :app:assembleRelease --no-daemon --stacktrace
+          ls -l app/build/outputs/apk/release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeliveryAuto-apk
+          path: src/meituan-delivery-auto/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
